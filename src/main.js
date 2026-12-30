@@ -1,3 +1,4 @@
+import { voice } from './voice.js';
 import * as M from './music.js';
 import * as G from './game.js';
 import * as R3 from './scene.js';
@@ -18,7 +19,9 @@ function coins() { const b = $('#coins b'), to = G.S.coins, from = shown; cancel
 function flyCoins(src, n) { if (calm || !n) return; const a = src.getBoundingClientRect(), z = $('#coins .coin').getBoundingClientRect(), k = Math.min(7, Math.max(3, Math.round(n / 2)));
   for (let i = 0; i < k; i++) { const c = coin(); c.classList.add('fly'); document.body.append(c); const x = a.left + a.width / 2, y = a.top + a.height / 2, dx = (Math.random() - .5) * 130, dy = -30 - Math.random() * 70; c.animate([{ transform: `translate(${x}px,${y}px) scale(.4)`, opacity: 0 }, { transform: `translate(${x + dx}px,${y + dy}px) scale(1.15)`, opacity: 1, offset: .35, easing: 'cubic-bezier(.5,0,.8,.4)' }, { transform: `translate(${z.left}px,${z.top}px) scale(.8)`, opacity: 1 }], { duration: 760, delay: i * 55, fill: 'both', easing: 'ease-out' }).finished.then(() => { c.remove(); $('#coins').animate([{ transform: 'scale(1.08)' }, { transform: 'none' }], 160); }, () => c.remove()); } }
 function onFrame() { const b = $('#bubble'); if (bubbleFor == null || performance.now() > bubbleT || (view !== 'home' && view !== 'room')) { b.hidden = true; bubbleFor = null; return; } const p = R3.petPoint(bubbleFor); if (!p) { b.hidden = true; return; } b.hidden = false; const x = Math.max(b.offsetWidth / 2 + 8, Math.min(innerWidth - b.offsetWidth / 2 - 8, p.x)); b.style.transform = `translate(${x}px,${Math.max(76, p.y - 12)}px) translate(-50%,-100%)`; }
-const petLine = i => { const p = G.S.pets[i]; if (p) say(i, G.line(p.kind, p.act === 'sleep' ? 'sleep' : G.mood(p))); };
+let criedAt = 0; // 連點的時候不要疊成一團
+function cry(kind, mood, wait = 0) { if (!G.S.sound || performance.now() - criedAt < 220) return; criedAt = performance.now(); try { const ac = M.ctx(); voice(ac, ac.destination, kind, mood, ac.currentTime + wait + .02); } catch {} }
+const petLine = i => { const p = G.S.pets[i]; if (!p) return; const m = p.act === 'sleep' ? 'sleep' : G.mood(p); say(i, G.line(p.kind, m)); cry(p.kind, m); };
 
 function go(v) { clearInterval(timer); pulling = false; view = v; sel = null; $('#bubble').hidden = true; bubbleFor = null; render(); M.music(G.S.music, v === 'quiz'); }
 function render() {
@@ -50,7 +53,7 @@ function home() {
 function fishBar() { const h = G.hungryTanks(); if (!h.length) return null; const weak = h.some(t => G.tankWeak(t.id)); return el('div', { cls: 'row fishbar' }, el('button', { cls: 'ghost', on: () => { let n = 0; for (const t of h) if (typeof G.feedTank(t.id) === 'object') n++; if (!n) { beep(SND.no); shopTab = 'aqua'; shopSel = 'fishfood'; const poor = G.S.coins < G.FISHFOOD.price; go(poor ? 'quiz' : 'shop'); return toast(poor ? '先刷題賺魚飼料錢' : '飼料沒了，先買一罐'); } beep(SND.pop); toast(n < h.length ? `餵了 ${n} 缸，飼料不夠了` : '每一缸都吃飽了'); go('home'); } }, weak ? '魚沒力氣了，快去餵魚' : `餵魚（${h.length} 缸還沒吃）`)); }
 function feed(name, roomPet) { const i = roomPet ?? G.S.active, p = G.S.pets[i], r = G.feed(p, name); if (!r) return false; beep(r.evolved || r.recovered ? SND.up : SND.pop);
   if (view === 'home') { R3.dropFood(name, r); ui.replaceChildren(); home(); } else R3.petMunch(i, r);
-  say(i, G.line(p.kind, r.full ? 'full' : 'happy')); if (r.recovered) toast(`${G.PETS[p.kind]}澎回來了！`); else if (r.evolved) toast(`${G.PETS[p.kind]}長大了！`); return true; }
+  cry(p.kind, r.full ? 'full' : 'happy', view === 'home' ? 1.5 : .4); say(i, G.line(p.kind, r.full ? 'full' : 'happy')); if (r.recovered) toast(`${G.PETS[p.kind]}澎回來了！`); else if (r.evolved) toast(`${G.PETS[p.kind]}長大了！`); return true; }
 
 function quiz() {
   if (!rd) { const d = G.today(), wrong = G.BANK.filter(q => G.S.q[q.key]?.w).length, paid = d.rounds < G.PAID_ROUNDS;
@@ -85,7 +88,7 @@ function goods() { const S = G.S;
   const nx = G.SIZES[S.size + 1]; return [...(nx ? [{ id: 'expand', kind: 'expand', key: 'expand', name: `擴建到 ${nx.n}×${nx.n}`, desc: `家具可以放到 ${nx.cap} 件。`, price: nx.price }] : []), ...G.DECO.filter(d => d.kind !== 'aqua').map(decoGood)]; }
 function buy(g, btn) { const S = G.S;
   if (!g.owned && S.coins < g.price) { beep(SND.no); btn.animate?.([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], 180); return toast(`還差 ${g.price - S.coins}，再練一下就有了`); }
-  if (g.kind === 'pet') { const first = !S.pets.length; if (!G.buyPet(g.key)) return; G.gotGoal(g.id); beep(SND.up); shopSel = null; go('home'); R3.petReact(); say(S.active, G.line(g.key, 'happy')); toast(first ? '歡迎回家！送你一份飼料' : '歡迎回家！'); return; }
+  if (g.kind === 'pet') { const first = !S.pets.length; if (!G.buyPet(g.key)) return; G.gotGoal(g.id); beep(SND.up); shopSel = null; go('home'); R3.petReact(); say(S.active, G.line(g.key, 'happy')); cry(g.key, 'happy', .75); toast(first ? '歡迎回家！送你一份飼料' : '歡迎回家！'); return; }
   if (g.kind === 'fish') { const first = !S.fish.length, t = G.buyFish(g.key); if (!t) return; coins(); beep(SND.up); toast(`${g.name}住進${t.name}了${first ? '，送你兩次份的飼料' : ''}`); drawShop(true); R3.showBuy(); return; }
   const was = g.owned, ok = g.kind === 'fishfood' ? G.buyFishFood() : g.kind === 'food' ? G.buyFood(G.FOODS.find(f => f.name === g.key)) : g.kind === 'item' ? G.buyItem(G.ITEM[g.key]) : g.kind === 'expand' ? G.expand() : G.useDeco(g.d); if (!ok) { beep(SND.no); return toast('抽屜塞滿 200 件了，買不下囉'); }
   G.gotGoal(g.id); coins(); beep(SND.buy); toast(g.kind === 'food' || g.kind === 'fishfood' ? `${g.name}買好了` : g.kind === 'item' && G.ITEM[g.key].tank ? '魚缸買好了，往下滑就能挑魚' : g.kind === 'item' ? `${g.name}放進房間的抽屜了` : g.kind === 'expand' ? '房間變大了！' : was ? `換成${g.name}了` : `${g.name}裝好了！`);
@@ -151,12 +154,12 @@ function settings() {
 }
 
 G.load(); G.loadBank(DEMO);
-try { T = R3.thumbs(); R3.init($('#cv'), { onFrame, onSelect: i => { sel = i; tray(); }, onTapPet: i => { if (view === 'home') R3.petReact(); SNDpop(); petLine(i); }, onBad: s => toast(s ? '放不下，先收進抽屜' : '這裡有東西了'),
+try { T = R3.thumbs(); R3.init($('#cv'), { onFrame, onSelect: i => { sel = i; tray(); }, onTapPet: i => { if (view === 'home') R3.petReact(); petLine(i); }, onBad: s => toast(s ? '放不下，先收進抽屜' : '這裡有東西了'),
   onPetAct: (i, act) => { const p = G.S.pets[i]; if (act === 'eat') { const f = G.FOODS.find(x => G.S.foods[x.name]); if (G.fedToday(p) >= G.FULL) say(i, G.line(p.kind, 'full')); else if (f) { if (feed(f.name, i)) toast(`吃了一份${f.name}`); } else toast('碗是空的，商城有賣飼料'); } else if (act) say(i, act === 'sleep' ? G.line(p.kind, 'sleep') : G.line(p.kind, G.mood(p))); } }); }
 catch (e) { console.error(e); ui.append(el('div', { cls: 'lock' }, el('div', {}, el('h2', {}, '3D 畫面打不開'), el('p', {}, '請更新 iPad 系統，或換一個瀏覽器試試。')))); throw e; }
 $('#gear').addEventListener('click', () => { rd = null; go('set'); });
 navigator.storage?.persist?.().catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'home') { R3.refreshHome(); ui.replaceChildren(); home(); } });
 document.addEventListener('gesturestart', e => e.preventDefault());
-if (location.hash === '#test') window.__t = { M, G, R3, go, get rd() { return rd; } };
+if (location.hash === '#test') window.__t = { voice, M, G, R3, go, get rd() { return rd; } };
 if (location.hash === '#admin' && !G.TRIAL) { go('set'); $('#admin').scrollIntoView(); } else render();
