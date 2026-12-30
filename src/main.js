@@ -149,7 +149,7 @@ function trialBox(box) { const b = (t, on) => el('button', { cls: 'ghost', on },
       b('寵物和魚全搬進來', () => { G.trialFull(); go('room'); toast('全員到齊'); }),
       b('過一天', need(() => { G.trialSkip(1); go('home'); toast('過了一天'); })), b('假裝三天沒餵', need(() => { G.trialSkip(); go('home'); })),
       b('寵物長大一階', () => { if (!G.S.pets.length) return toast('先買一隻寵物'); const r = G.trialGrow(); go('home'); toast(r ? '變回小時候了' : '長大一階'); }),
-      G.LIMIT && b('多玩 5 分鐘', () => { G.addPlay(300); G.save(); go('room'); }), G.LIMIT && b('只剩 10 秒', () => { const d = G.today(); d.sec = (d.used || 0) + 10; G.save(); go('room'); }),
+      G.ADMIN && b(G.LIMIT ? '關掉時間限制' : '示範時間限制', () => { G.setLimit(!G.LIMIT); go('room'); }), G.LIMIT && b('多玩 5 分鐘', () => { G.addPlay(300); G.save(); go('room'); }), G.LIMIT && b('只剩 10 秒', () => { const d = G.today(); d.sec = (d.used || 0) + 10; G.save(); go('room'); }),
       G.ADMIN && b('離開測試區', () => { localStorage.removeItem('mochi-admin'); location.href = '../'; }),
       b('切換白天／晚上', () => { const h = new Date().getHours(); globalThis.MOCHI_NIGHT = !(globalThis.MOCHI_NIGHT ?? (h >= 18 || h < 6)); go('room'); toast(globalThis.MOCHI_NIGHT ? '現在是晚上' : '現在是白天'); }))),
     box('檢查題目', '打勾的是正確答案。上線前可以從頭看一遍。', el('details', { cls: 'qs' }, el('summary', {}, `打開全部 ${G.BANK.length} 題`), ...G.BANK.map((q, i) => el('div', {}, el('b', {}, `${i + 1}. `, rich(q.q)), figure(q), ...q.options.map((o, k) => el('span', { cls: k === q.answer ? 'ok' : '' }, k === q.answer ? '✓ ' : '', rich(o))), q.explain && el('small', {}, rich(q.explain))))))]; }

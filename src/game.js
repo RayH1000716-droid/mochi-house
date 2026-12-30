@@ -87,8 +87,9 @@ export function restore(code) {
   try { const s = clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))))); if (!s) return false; S = s; save(); return true; } catch { return false; }
 }
 export const today = () => { if (S.day.key !== dayKey()) S.day = { key: dayKey(), rounds: 0 }; return S.day; };
-// 刷題換玩的時間：第一次就答對 30 秒，訂正後答對 15 秒，只有待在房間才會扣。先只在測試區開
-export const LIMIT = ADMIN;
+// 刷題換玩的時間：第一次就答對 30 秒，訂正後答對 15 秒，只有待在房間才會扣。管理員區是同學在玩，預設不限；要示範時從設定打開，重新整理就關
+export let LIMIT = false;
+export const setLimit = v => { LIMIT = v; };
 export const playLeft = () => { const d = today(); return Math.max(0, (d.sec || 0) - (d.used || 0)); };
 export const addPlay = s => { const d = today(); d.sec = (d.sec || 0) + s; };
 export function usePlay() { const d = today(); d.used = (d.used || 0) + 1; if (d.used % 5 === 0 || !playLeft()) save(); return playLeft(); }
