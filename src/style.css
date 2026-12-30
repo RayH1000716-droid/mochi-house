@@ -133,6 +133,7 @@ body[data-view=set] #top{background:#fbeee0;padding-bottom:8px}
 .set{background:var(--card);border-radius:24px;padding:20px 24px;margin-bottom:16px}
 .set h2{margin:0 0 4px;font-size:21px}
 .set p{margin:0 0 12px;color:var(--soft);max-width:60ch}
+.set input{width:100%;height:48px;border:2px solid var(--line);border-radius:14px;padding:0 14px;background:#fff;font:inherit;font-size:16px;color:inherit;-webkit-user-select:text;user-select:text;margin-bottom:10px}
 .set textarea{width:100%;height:92px;border:2px solid var(--line);border-radius:14px;padding:10px;background:#fff;font:14px/1.4 ui-monospace,monospace;-webkit-user-select:text;user-select:text;margin-bottom:10px}
 .set .row{justify-content:flex-start}
 @media(max-width:640px){#tabs button{width:76px}.sheet{padding-left:16px;padding-right:16px}.opts{grid-template-columns:1fr}.q{font-size:25px}.after{flex-direction:column;align-items:stretch}.grid{grid-template-columns:1fr 1fr;gap:10px}.set{padding:16px}}

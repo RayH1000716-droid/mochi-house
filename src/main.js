@@ -121,12 +121,19 @@ function chip(name, uids) { const b = el('button', { cls: 'chip', 'aria-label': 
   b.addEventListener('pointermove', e => { if (!s || s.d || s.id !== e.pointerId) return; if (s.y - e.clientY > 16) { s.d = true; pulling = true; const id = e.pointerId; const mv = v => v.pointerId === id && R3.trayMove(id, v.clientX, v.clientY), up = v => { if (v.pointerId !== id) return; removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); R3.trayUp(id); pulling = false; tray(); }; const o = R3.dragFromTray(uids[0], id, e.clientX, e.clientY); if (!o || o === 'full') { pulling = false; return full(o); } addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up); } });
   b.addEventListener('pointercancel', () => { s = null; }); b.addEventListener('click', () => { if (s?.d) return; SNDpop(); full(R3.putItem(uids[0])); }); return b; }
 
+// 管理員入口：只存密碼的指紋。這只是門簾，不是保險箱，測試區裡沒有祕密
+const PASS = '0790e757f640108f0a7c3cd9671adba4709028ea230a83fce74dc7544db9771b';
+async function passOK(t) { const e = new TextEncoder(), k = await crypto.subtle.importKey('raw', e.encode(t), 'PBKDF2', false, ['deriveBits']), b = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: e.encode('mochi-house'), iterations: 300000 }, k, 256); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') === PASS; }
+function adminBox(box) { const i = el('input', { type: 'password', placeholder: '密碼', 'aria-label': '管理員密碼', autocomplete: 'off', autocapitalize: 'none', enterkeyhint: 'go' }); let busy = false;
+  const enter = async () => { if (busy || !i.value.trim()) return; busy = true; let ok = false; try { ok = await passOK(i.value.trim().toLowerCase()); } catch {} busy = false; if (!ok) { beep(SND.no); i.value = ''; return toast('密碼不對'); } try { localStorage.setItem('mochi-admin', PASS); } catch {} location.href = 'test/'; };
+  i.addEventListener('keydown', e => { if (e.key === 'Enter') enter(); }); const b = box('管理員', '', i, el('div', { cls: 'row' }, el('button', { cls: 'ghost', on: enter }, '進入測試區'))); b.id = 'admin'; return b; }
 function trialBox(box) { const b = (t, on) => el('button', { cls: 'ghost', on }, t), need = fn => () => G.S.pets.length || G.S.fish.length ? fn() : toast('先買一隻寵物');
   return [box(G.ADMIN ? '測試工具' : '試玩工具', '正式版沒有這些按鈕，在這裡怎麼玩都不會動到正式版的存檔。' + (G.BUILD ? `版本 ${G.BUILD}` : ''), el('div', { cls: 'row' },
       b('加一萬塊', () => { G.S.coins += 10000; G.save(); coins(); toast('加了一萬'); }), b('錢歸零', () => { G.S.coins = 0; G.save(); coins(); toast('現在是 0 元'); }),
       b('寵物和魚全搬進來', () => { G.trialFull(); go('room'); toast('全員到齊'); }),
       b('過一天', need(() => { G.trialSkip(1); go('home'); toast('過了一天'); })), b('假裝三天沒餵', need(() => { G.trialSkip(); go('home'); })),
       b('寵物長大一階', () => { if (!G.S.pets.length) return toast('先買一隻寵物'); const r = G.trialGrow(); go('home'); toast(r ? '變回小時候了' : '長大一階'); }),
+      G.ADMIN && b('離開測試區', () => { localStorage.removeItem('mochi-admin'); location.href = '../'; }),
       b('切換白天／晚上', () => { const h = new Date().getHours(); globalThis.MOCHI_NIGHT = !(globalThis.MOCHI_NIGHT ?? (h >= 18 || h < 6)); go('room'); toast(globalThis.MOCHI_NIGHT ? '現在是晚上' : '現在是白天'); }))),
     box('檢查題目', '打勾的是正確答案。上線前可以從頭看一遍。', el('details', { cls: 'qs' }, el('summary', {}, `打開全部 ${G.BANK.length} 題`), ...G.BANK.map((q, i) => el('div', {}, el('b', {}, `${i + 1}. ${q.q}`), ...q.options.map((o, k) => el('span', { cls: k === q.answer ? 'ok' : '' }, (k === q.answer ? '✓ ' : '') + o)), q.explain && el('small', {}, q.explain)))))]; }
 function settings() {
@@ -139,7 +146,8 @@ function settings() {
     box('備份', '進度只存在這台 iPad。偶爾複製備份碼貼到備忘錄，寵物不見時可以救回來。', out, el('div', { cls: 'row' }, el('button', { cls: 'big', on: async () => { try { await navigator.clipboard.writeText(out.value); toast('複製好了，貼到備忘錄吧'); } catch { out.focus(); out.select(); toast('已經選起來了，按「拷貝」'); } } }, '複製備份碼'))),
     box('用備份碼救回來', '會換掉現在的進度。', inp, el('div', { cls: 'row' }, twice('救回進度', '再按一次，換掉現在的進度', () => { if (G.restore(inp.value)) { toast('救回來了！'); go('home'); } else toast('備份碼不完整，現在的進度沒有動'); }))),
     box('換題目', `現在有 ${G.BANK.length} 題${G.bankIsDemo ? '示範題' : ''}。換題目不會動到錢和寵物。`, bank, el('div', { cls: 'row' }, el('button', { cls: 'ghost', on: () => { try { toast(`換好了，共 ${G.setBank(bank.value)} 題`); go('set'); } catch (e) { toast(e.message); } } }, '換上新題目'), !G.bankIsDemo && el('button', { cls: 'ghost', on: () => { G.demoBank(DEMO); go('set'); } }, '換回示範題'))),
-    box('其他', '', el('div', { cls: 'row' }, el('button', { cls: 'ghost', on: () => { G.S.sound = !G.S.sound; G.save(); go('set'); } }, G.S.sound ? '關掉音效' : '打開音效'), el('button', { cls: 'ghost', on: () => { G.S.music = !G.S.music; G.save(); go('set'); } }, G.S.music ? '關掉音樂' : '打開音樂'), twice('全部重來', '再按一次，寵物和錢都會消失', () => { G.reset(); go('home'); }))))));
+    box('其他', '', el('div', { cls: 'row' }, el('button', { cls: 'ghost', on: () => { G.S.sound = !G.S.sound; G.save(); go('set'); } }, G.S.sound ? '關掉音效' : '打開音效'), el('button', { cls: 'ghost', on: () => { G.S.music = !G.S.music; G.save(); go('set'); } }, G.S.music ? '關掉音樂' : '打開音樂'), twice('全部重來', '再按一次，寵物和錢都會消失', () => { G.reset(); go('home'); }))),
+    !G.TRIAL && adminBox(box))));
 }
 
 G.load(); G.loadBank(DEMO);
@@ -151,4 +159,4 @@ navigator.storage?.persist?.().catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'home') { R3.refreshHome(); ui.replaceChildren(); home(); } });
 document.addEventListener('gesturestart', e => e.preventDefault());
 if (location.hash === '#test') window.__t = { M, G, R3, go, get rd() { return rd; } };
-render();
+if (location.hash === '#admin' && !G.TRIAL) { go('set'); $('#admin').scrollIntoView(); } else render();
