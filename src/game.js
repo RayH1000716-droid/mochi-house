@@ -8,7 +8,7 @@ export const ADMIN = globalThis.MOCHI_TRIAL === 'admin', BUILD = globalThis.MOCH
 export const KEY = TRIAL ? 'mochi-quiz-trial' : 'mochi-quiz-v1', BANK_KEY = TRIAL ? 'mochi-quiz-bank-trial' : 'mochi-quiz-bank-v1';
 const DAY = 864e5;
 export const PETS = { cat: '貓', dog: '狗', rabbit: '兔子', mouse: '老鼠' };
-export const PET_PRICE = 40, ROUND = 10, PAID_ROUNDS = 5, FULL = 3;
+export const PET_PRICE = 40, ROUND = 10, PAID_ROUNDS = 3, FULL = 3;
 const desc = Object.fromEntries(TEXT.shop.map(s => [s.name, s.desc]));
 export const FOODS = [['麻糬小魚乾', 8], ['活力肉肉丸', 8], ['甜甜胡蘿蔔脆片', 8], ['彩虹蔬菜湯', 10], ['星星營養餅', 12], ['洞洞起司塊', 8]]
   .map(([name, price]) => ({ name, price, desc: desc[name] }));
@@ -125,9 +125,9 @@ export function answer(rd, ok) {
   const cur = rd.list[rd.i], rec = S.q[cur.q.key] || (S.q[cur.q.key] = { r: 0, w: 0, b: 0, t: 0 });
   let gain = 0, fixed = false;
   if (ok) {
-    if (cur.retry) gain = 3;                                  // 同一回補答
-    else if (rec.w) { fixed = true; rec.w = 0; gain = rec.b ? 5 : 12; rec.b = 1; rd.fixed++; } // 之前錯的弄懂了，大獎每題一次
-    else gain = rec.r ? 3 : 5;
+    if (cur.retry) gain = 1;                                  // 同一回補答
+    else if (rec.w) { fixed = true; rec.w = 0; gain = rec.b ? 3 : 6; rec.b = 1; rd.fixed++; } // 之前錯的弄懂了，大獎每題一次
+    else gain = rec.r ? 2 : 3;
     if (!cur.retry) { rec.r++; rd.right++; }
   } else { rec.w = 1; if (!cur.retry) rd.list.push({ q: cur.q, retry: true }); }
   rec.t = S.rounds + 1;
@@ -136,7 +136,7 @@ export function answer(rd, ok) {
   return { gain, fixed };
 }
 export function finish(rd) {
-  const bonus = rd.paid ? (S.rounds === 0 ? PET_PRICE : 10) : 0; // 第一回保證買得起第一隻
+  const bonus = rd.paid ? (S.rounds === 0 ? PET_PRICE : 5) : 0; // 第一回保證買得起第一隻
   S.coins += bonus; rd.earned += bonus; S.rounds++; today().rounds++; save(); return bonus;
 }
 // 寵物
