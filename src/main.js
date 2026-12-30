@@ -79,7 +79,7 @@ function quiz() {
     after.scrollIntoView({ block: 'end', behavior: 'smooth' }); }
 }
 function result() { const first = G.S.pets.length === 0; beep(SND.up); if (rd.bonus && !rd.shown) { rd.shown = true; setTimeout(() => { const s = ui.querySelector('.sum'); if (s) flyCoins(s, 14); }, 250); }
-  ui.append(el('section', { cls: 'sheet' }, el('div', { cls: 'wrap done' }, el('h1', {}, rd.fixed ? `弄懂了 ${rd.fixed} 題以前不會的！` : '練完一回了！'), el('div', { cls: 'sum' }, coin(), `+${rd.earned}`), el('p', {}, `第一次就答對 ${rd.right} 題，共 ${rd.total} 題。${rd.bonus ? `練完獎金 ${rd.bonus} 已經算進去。` : ''}${G.today().rounds === 1 ? '今天的房間開門了。' : ''}`),
+  ui.append(el('section', { cls: 'sheet' }, el('div', { cls: 'wrap done' }, el('h1', {}, rd.fixed ? `弄懂了 ${rd.fixed} 題以前不會的！` : '練完一回了！'), el('div', { cls: 'sum' }, coin(), `+${rd.earned}`), el('p', {}, `第一次就答對 ${rd.right} 題，共 ${rd.total} 題。${rd.bonus ? `練完獎金 ${rd.bonus} 已經算進去。` : ''}${G.LIMIT ? `房間可以玩 ${mmss(G.playLeft())}。` : G.today().rounds === 1 ? '今天的房間開門了。' : ''}`),
     el('div', { cls: 'row' }, el('button', { cls: 'big', on: () => { shopTab = 'pets'; rd = null; go(first ? 'shop' : 'room'); } }, first ? '去選第一隻寵物' : '去房間'), el('button', { cls: 'ghost', on: () => { rd = null; go('quiz'); } }, '再練一回'))))); }
 
 const NOTE = { cat: '愛理不理，其實很黏。', dog: '看到你就搖尾巴。', rabbit: '有點害羞，用跳的。', mouse: '小小一隻，什麼都想囤。' };
@@ -111,9 +111,12 @@ function drawShop(keep) { const S = G.S, list = goods(), g = list.find(x => x.id
 addEventListener('resize', () => { if (view === 'shop') drawShop(true); });
 
 function room() {
-  if (!G.roomOpen()) { ui.append(el('div', { cls: 'lock' }, el('div', {}, el('h2', {}, '房間還沒開門'), el('p', {}, '今天先練完一回，就可以進去佈置。'), el('button', { cls: 'big', on: () => { rd = null; go('quiz'); } }, '去刷題')))); $('#cv').style.pointerEvents = 'none'; return; }
-  $('#cv').style.pointerEvents = ''; tray();
+  if (!G.roomOpen()) { ui.append(el('div', { cls: 'lock' }, el('div', {}, el('h2', {}, G.LIMIT && G.today().used ? '寵物們去休息了' : '房間還沒開門'), el('p', {}, G.LIMIT ? '答對一題，房間開 30 秒。一回全對就是 5 分鐘。' : '今天先練完一回，就可以進去佈置。'), el('button', { cls: 'big', on: () => { rd = null; go('quiz'); } }, '去刷題')))); $('#cv').style.pointerEvents = 'none'; return; }
+  $('#cv').style.pointerEvents = ''; tray(); if (G.LIMIT) clock();
 }
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function clock() { const show = () => { $('#where').textContent = `房間　還能玩 ${mmss(G.playLeft())}`; }; let late = 0; show(); clearInterval(timer);
+  timer = setInterval(() => { if (document.hidden) return; const left = G.usePlay(); show(); if (left === 60) toast('再一分鐘，寵物們就要休息了'); if (left > 0) return; if ((pulling || R3.busy()) && ++late < 8) return; go('room'); }, 1000); } // 手上還拿著東西就等她放下
 function tray() {
   if (pulling) return; // 正在拖的時候不能拆掉抽屜，手指會斷掉
   if (view !== 'room' || !G.roomOpen()) return; ui.querySelector('.tray')?.remove(); const S = G.S; let box;
@@ -145,6 +148,7 @@ function trialBox(box) { const b = (t, on) => el('button', { cls: 'ghost', on },
       b('寵物和魚全搬進來', () => { G.trialFull(); go('room'); toast('全員到齊'); }),
       b('過一天', need(() => { G.trialSkip(1); go('home'); toast('過了一天'); })), b('假裝三天沒餵', need(() => { G.trialSkip(); go('home'); })),
       b('寵物長大一階', () => { if (!G.S.pets.length) return toast('先買一隻寵物'); const r = G.trialGrow(); go('home'); toast(r ? '變回小時候了' : '長大一階'); }),
+      G.LIMIT && b('多玩 5 分鐘', () => { G.addPlay(300); G.save(); go('room'); }), G.LIMIT && b('只剩 10 秒', () => { const d = G.today(); d.sec = (d.used || 0) + 10; G.save(); go('room'); }),
       G.ADMIN && b('離開測試區', () => { localStorage.removeItem('mochi-admin'); location.href = '../'; }),
       b('切換白天／晚上', () => { const h = new Date().getHours(); globalThis.MOCHI_NIGHT = !(globalThis.MOCHI_NIGHT ?? (h >= 18 || h < 6)); go('room'); toast(globalThis.MOCHI_NIGHT ? '現在是晚上' : '現在是白天'); }))),
     box('檢查題目', '打勾的是正確答案。上線前可以從頭看一遍。', el('details', { cls: 'qs' }, el('summary', {}, `打開全部 ${G.BANK.length} 題`), ...G.BANK.map((q, i) => el('div', {}, el('b', {}, `${i + 1}. `, rich(q.q)), figure(q), ...q.options.map((o, k) => el('span', { cls: k === q.answer ? 'ok' : '' }, k === q.answer ? '✓ ' : '', rich(o))), q.explain && el('small', {}, rich(q.explain))))))]; }

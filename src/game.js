@@ -69,13 +69,13 @@ export function clean(o) {
   if (typeof o.goal === 'string' && goalInfo(o.goal, s)) s.goal = o.goal;
   if (o.q && typeof o.q === 'object') for (const [k, v] of Object.entries(o.q).slice(0, 5000)) if (v && typeof v === 'object')
     s.q[String(k).slice(0, 60)] = { r: Math.floor(num(v.r)), w: v.w ? 1 : 0, b: v.b ? 1 : 0, t: Math.floor(num(v.t)) };
-  if (o.day && o.day.key === dayKey()) s.day.rounds = Math.floor(num(o.day.rounds));
+  if (o.day && o.day.key === dayKey()) s.day = { ...s.day, rounds: Math.floor(num(o.day.rounds)), sec: Math.floor(num(o.day.sec, 0, 0, 86400)), used: Math.floor(num(o.day.used, 0, 0, 86400)) };
   return s;
 }
 export let S = fresh(), storageOK = true;
 export function load() { try { const raw = localStorage.getItem(KEY); if (raw) S = clean(JSON.parse(raw)) || S; } catch { storageOK = false; } }
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; } catch { storageOK = false; } }
-export function trialSkip(d = 3.1) { S.day.rounds = 0; for (const k in S.tank) { S.tank[k].fed -= d * DAY; S.tank[k].key = ''; } S.pets.forEach(p => { p.lastFed -= d * DAY; p.fedKey = ''; p.fed = 0; }); save(); }
+export function trialSkip(d = 3.1) { S.day.rounds = S.day.sec = S.day.used = 0; for (const k in S.tank) { S.tank[k].fed -= d * DAY; S.tank[k].key = ''; } S.pets.forEach(p => { p.lastFed -= d * DAY; p.fedKey = ''; p.fed = 0; }); save(); }
 export function trialGrow() { const top = S.pets.every(p => p.xp >= 18); S.pets.forEach(p => { p.xp = top ? 0 : p.xp >= 6 ? 18 : 6; }); save(); return top; }
 export function trialFull() { const c = S.coins; S.coins = 1e6; for (const k in PETS) buyPet(k); useDeco(DECO.find(d => d.id === 'aq-wall')); useDeco(DECO.find(d => d.id === 'win-tall')); const ks = Object.keys(FISH); for (let i = 0; i < 12 && buyFish(ks[i % ks.length]); i++); S.coins = c; save(); }
 export function reset() { S = fresh(); save(); }
@@ -87,7 +87,12 @@ export function restore(code) {
   try { const s = clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))))); if (!s) return false; S = s; save(); return true; } catch { return false; }
 }
 export const today = () => { if (S.day.key !== dayKey()) S.day = { key: dayKey(), rounds: 0 }; return S.day; };
-export const roomOpen = () => TRIAL || today().rounds > 0;
+// 刷題換玩的時間：第一次就答對 30 秒，訂正後答對 15 秒，只有待在房間才會扣。先只在測試區開
+export const LIMIT = ADMIN;
+export const playLeft = () => { const d = today(); return Math.max(0, (d.sec || 0) - (d.used || 0)); };
+export const addPlay = s => { const d = today(); d.sec = (d.sec || 0) + s; };
+export function usePlay() { const d = today(); d.used = (d.used || 0) + 1; if (d.used % 5 === 0 || !playLeft()) save(); return playLeft(); }
+export const roomOpen = () => LIMIT ? playLeft() > 0 : TRIAL || today().rounds > 0;
 // 題庫
 export const isSample = () => BANK[0]?.unit === '示範';
 export let BANK = [], bankIsDemo = true;
@@ -123,7 +128,7 @@ export function newRound() {
 export const mixOptions = q => shuffle(q.options.map((text, i) => ({ text, ok: i === q.answer })));
 export function answer(rd, ok) {
   const cur = rd.list[rd.i], rec = S.q[cur.q.key] || (S.q[cur.q.key] = { r: 0, w: 0, b: 0, t: 0 });
-  let gain = 0, fixed = false;
+  let gain = 0, fixed = false; if (ok && LIMIT) addPlay(cur.retry ? 15 : 30);
   if (ok) {
     if (cur.retry) gain = 1;                                  // 同一回補答
     else if (rec.w) { fixed = true; rec.w = 0; gain = rec.b ? 3 : 6; rec.b = 1; rd.fixed++; } // 之前錯的弄懂了，大獎每題一次

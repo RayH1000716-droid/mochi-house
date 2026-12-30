@@ -107,6 +107,7 @@ export const WALLPAPER = {
   'wp-flower': (x, w, h) => { x.fillStyle = '#f8e4da'; x.fillRect(0, 0, w, h); [[.25, .25, '#e58f83'], [.75, .75, '#8fb3a5'], [.75, .22, '#efb95f'], [.25, .72, '#a9a3cf']].forEach(([a, b, c]) => { for (let i = 0; i < 5; i++) { const t = i / 5 * 6.283; dot(x, a * w + Math.cos(t) * 13, b * h + Math.sin(t) * 13, 9, c); } dot(x, a * w, b * h, 7, '#fff6e2'); }); },
   'wp-star': (x, w, h) => { x.fillStyle = '#4b5a86'; x.fillRect(0, 0, w, h); [[.2, .3, 7], [.7, .15, 4], [.5, .6, 5], [.85, .75, 8], [.12, .85, 4], [.4, .1, 3], [.9, .42, 3]].forEach(([a, b, r]) => { x.fillStyle = '#ffe6a3'; x.beginPath(); for (let i = 0; i < 10; i++) { const t = i / 10 * 6.283 - 1.571, q = i % 2 ? r : r * 2.1; x.lineTo(a * w + Math.cos(t) * q, b * h + Math.sin(t) * q); } x.fill(); }); },
 };
+export const busy = () => !!drag;
 export const isNight = () => night();
 const night = () => { if (globalThis.MOCHI_NIGHT !== undefined) return globalThis.MOCHI_NIGHT; const h = new Date().getHours(); return h >= 18 || h < 6; };
 const sky = n => canvasTex(256, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h);
