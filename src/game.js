@@ -69,7 +69,7 @@ export function clean(o) {
   if (typeof o.goal === 'string' && goalInfo(o.goal, s)) s.goal = o.goal;
   if (o.q && typeof o.q === 'object') for (const [k, v] of Object.entries(o.q).slice(0, 5000)) if (v && typeof v === 'object')
     s.q[String(k).slice(0, 60)] = { r: Math.floor(num(v.r)), w: v.w ? 1 : 0, b: v.b ? 1 : 0, t: Math.floor(num(v.t)) };
-  if (o.day && o.day.key === dayKey()) s.day = { ...s.day, rounds: Math.floor(num(o.day.rounds)), sec: Math.floor(num(o.day.sec, 0, 0, 86400)), used: Math.floor(num(o.day.used, 0, 0, 86400)), bought: Math.floor(num(o.day.bought, 0, 0, 99)) };
+  if (o.day && o.day.key === dayKey()) s.day = { ...s.day, rounds: Math.floor(num(o.day.rounds)), sec: Math.floor(num(o.day.sec ?? num(o.day.rounds) * 300, 0, 0, 86400)), used: Math.floor(num(o.day.used, 0, 0, 86400)), bought: Math.floor(num(o.day.bought, 0, 0, 99)) };
   return s;
 }
 export let S = fresh(), storageOK = true;
@@ -88,7 +88,7 @@ export function restore(code) {
 }
 export const today = () => { if (S.day.key !== dayKey()) S.day = { key: dayKey(), rounds: 0 }; return S.day; };
 // 刷題換玩的時間：第一次就答對 30 秒，訂正後答對 15 秒，只有待在房間才會扣。管理員區是同學在玩，預設不限；要示範時從設定打開，重新整理就關
-export let LIMIT = false;
+export let LIMIT = !TRIAL;
 export const setLimit = v => { LIMIT = v; };
 export const playLeft = () => { const d = today(); return Math.max(0, (d.sec || 0) - (d.used || 0)); };
 export const addPlay = s => { const d = today(); d.sec = (d.sec || 0) + s; };
