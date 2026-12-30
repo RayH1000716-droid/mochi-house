@@ -111,7 +111,8 @@ function drawShop(keep) { const S = G.S, list = goods(), g = list.find(x => x.id
 addEventListener('resize', () => { if (view === 'shop') drawShop(true); });
 
 function room() {
-  if (!G.roomOpen()) { ui.append(el('div', { cls: 'lock' }, el('div', {}, el('h2', {}, G.LIMIT && G.today().used ? '寵物們去休息了' : '房間還沒開門'), el('p', {}, G.LIMIT ? '答對一題，房間開 30 秒。一回全對就是 5 分鐘。' : '今天先練完一回，就可以進去佈置。'), el('button', { cls: 'big', on: () => { rd = null; go('quiz'); } }, '去刷題')))); $('#cv').style.pointerEvents = 'none'; return; }
+  if (!G.roomOpen()) { ui.append(el('div', { cls: 'lock' }, el('div', {}, el('h2', {}, G.LIMIT && G.today().used ? '寵物們去休息了' : '房間還沒開門'), el('p', {}, G.LIMIT ? '答對一題，房間開 30 秒。一回全對就是 5 分鐘。' : '今天先練完一回，就可以進去佈置。'), el('button', { cls: 'big', on: () => { rd = null; go('quiz'); } }, '去刷題'),
+    G.LIMIT && (G.timeLeft() > 0 ? el('button', { cls: 'ghost', style: 'margin-top:10px', on: () => { if (G.buyTime()) { beep(SND.buy); go('room'); toast(`多玩 ${G.TIME.sec / 60} 分鐘，今天還能買 ${G.timeLeft()} 次`); } else { beep(SND.no); toast(`錢不夠，還差 ${G.TIME.price - G.S.coins} 元`); } } }, `花 ${G.TIME.price} 元玩 ${G.TIME.sec / 60} 分鐘（今天剩 ${G.timeLeft()} 次）`) : el('p', { style: 'margin-top:10px' }, '今天買時間的次數用完了，刷題還可以再玩。'))))); $('#cv').style.pointerEvents = 'none'; return; }
   $('#cv').style.pointerEvents = ''; tray(); if (G.LIMIT) clock();
 }
 const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;

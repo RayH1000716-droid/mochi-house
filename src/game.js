@@ -69,13 +69,13 @@ export function clean(o) {
   if (typeof o.goal === 'string' && goalInfo(o.goal, s)) s.goal = o.goal;
   if (o.q && typeof o.q === 'object') for (const [k, v] of Object.entries(o.q).slice(0, 5000)) if (v && typeof v === 'object')
     s.q[String(k).slice(0, 60)] = { r: Math.floor(num(v.r)), w: v.w ? 1 : 0, b: v.b ? 1 : 0, t: Math.floor(num(v.t)) };
-  if (o.day && o.day.key === dayKey()) s.day = { ...s.day, rounds: Math.floor(num(o.day.rounds)), sec: Math.floor(num(o.day.sec, 0, 0, 86400)), used: Math.floor(num(o.day.used, 0, 0, 86400)) };
+  if (o.day && o.day.key === dayKey()) s.day = { ...s.day, rounds: Math.floor(num(o.day.rounds)), sec: Math.floor(num(o.day.sec, 0, 0, 86400)), used: Math.floor(num(o.day.used, 0, 0, 86400)), bought: Math.floor(num(o.day.bought, 0, 0, 99)) };
   return s;
 }
 export let S = fresh(), storageOK = true;
 export function load() { try { const raw = localStorage.getItem(KEY); if (raw) S = clean(JSON.parse(raw)) || S; } catch { storageOK = false; } }
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; } catch { storageOK = false; } }
-export function trialSkip(d = 3.1) { S.day.rounds = S.day.sec = S.day.used = 0; for (const k in S.tank) { S.tank[k].fed -= d * DAY; S.tank[k].key = ''; } S.pets.forEach(p => { p.lastFed -= d * DAY; p.fedKey = ''; p.fed = 0; }); save(); }
+export function trialSkip(d = 3.1) { S.day.rounds = S.day.sec = S.day.used = S.day.bought = 0; for (const k in S.tank) { S.tank[k].fed -= d * DAY; S.tank[k].key = ''; } S.pets.forEach(p => { p.lastFed -= d * DAY; p.fedKey = ''; p.fed = 0; }); save(); }
 export function trialGrow() { const top = S.pets.every(p => p.xp >= 18); S.pets.forEach(p => { p.xp = top ? 0 : p.xp >= 6 ? 18 : 6; }); save(); return top; }
 export function trialFull() { const c = S.coins; S.coins = 1e6; for (const k in PETS) buyPet(k); useDeco(DECO.find(d => d.id === 'aq-wall')); useDeco(DECO.find(d => d.id === 'win-tall')); const ks = Object.keys(FISH); for (let i = 0; i < 12 && buyFish(ks[i % ks.length]); i++); S.coins = c; save(); }
 export function reset() { S = fresh(); save(); }
@@ -92,6 +92,9 @@ export const LIMIT = ADMIN;
 export const playLeft = () => { const d = today(); return Math.max(0, (d.sec || 0) - (d.used || 0)); };
 export const addPlay = s => { const d = today(); d.sec = (d.sec || 0) + s; };
 export function usePlay() { const d = today(); d.used = (d.used || 0) + 1; if (d.used % 5 === 0 || !playLeft()) save(); return playLeft(); }
+export const TIME = { price: 20, sec: 300, max: 2 }; // 用錢買時間，一天有次數限制
+export const timeLeft = () => TIME.max - (today().bought || 0);
+export function buyTime() { if (!LIMIT || timeLeft() <= 0 || !pay(TIME.price)) return false; const d = today(); d.bought = (d.bought || 0) + 1; addPlay(TIME.sec); save(); return true; }
 export const roomOpen = () => LIMIT ? playLeft() > 0 : TRIAL || today().rounds > 0;
 // 題庫
 export const isSample = () => BANK[0]?.unit === '示範';
