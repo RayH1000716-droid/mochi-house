@@ -159,7 +159,7 @@ function fxTex(k) { return FXT[k] ||= canvasTex(64, 64, x => { x.translate(32, 3
 function fx(scene, k, p, n = 1, o = {}) { if (calm && k !== 'z') return; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random(), s = o.s || .16; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex(k), transparent: true, depthWrite: false, toneMapped: false })); m.raycast = () => {}; m.position.copy(p); m.scale.setScalar(.001); scene.add(m); const v = k === 'puff' ? V(Math.cos(a) * .9, .25, Math.sin(a) * .9) : k === 'z' ? V(.12, .3, 0) : k === 'crumb' ? V(0, -.28, 0) : V(Math.cos(a) * (.35 + Math.random() * .4), .9 + Math.random() * .6, Math.sin(a) * .3); FX.push({ m, v, t: 0, d: o.d || (k === 'z' ? 2.2 : k === 'puff' ? .5 : 1.1), s: s * (.8 + Math.random() * .5), g: k === 'heart' || k === 'star' ? -1.1 : 0, scene }); } }
 function fxStep(dt) { for (let i = FX.length; i--;) { const f = FX[i]; f.t += dt; const q = f.t / f.d; if (q >= 1) { f.scene.remove(f.m); f.m.material.dispose(); FX.splice(i, 1); continue; } f.v.y += f.g * dt; f.m.position.addScaledVector(f.v, dt); f.m.scale.setScalar(f.s * Math.min(1, q * 6)); f.m.material.opacity = q > .6 ? (1 - q) / .4 : 1; } }
 const back = q => { const c = 1.9; q -= 1; return 1 + (c + 1) * q * q * q + c * q * q; };
-export function setMode(m) { mode = m; select(null); if (m === 'home') refreshHome(); if (m !== 'off') area = null; if (m === 'room') { buildRoom(); intro = 1; R.pets.forEach((p, i) => { if (!p.data.on) setTimeout(() => p.hop(), 500 + i * 160); }); } if (m !== 'off') resize(); }
+export function setMode(m) { if (R.toy) endToy(); mode = m; select(null); if (m === 'home') refreshHome(); if (m !== 'off') area = null; if (m === 'room') { buildRoom(); intro = 1; R.pets.forEach((p, i) => { if (!p.data.on) setTimeout(() => p.hop(), 500 + i * 160); }); } if (m !== 'off') resize(); }
 let intro = 0, show = null, showT = 0, falling = null;
 // 商城櫥窗：家具、寵物、飼料放在轉盤上；裝潢直接套進自己的房間試看
 export function showcase(kind, id) { if (homePet) { stageS.remove(homePet.group); homePet = null; } if (show) { stageS.remove(show.o); show = null; }
@@ -204,7 +204,7 @@ export function buildRoom(over = {}) {
   R.lights.forEach(l => l.dispose()); R.sun?.dispose();
   for (let i = FX.length; i--;) if (FX[i].scene === room) { FX[i].m.material.dispose(); FX.splice(i, 1); }
   if (R.root) R.root.traverse(o => { if (o.isMesh) { if (!Object.values(geoCache).includes(o.geometry)) o.geometry.dispose(); [].concat(o.material).forEach(m => { if (m.map !== blobTex && !Object.values(FXT).includes(m.map)) m.map?.dispose(); m.dispose(); }); } });
-  room = new THREE.Scene(); R.root = room; R.items.clear(); R.pets = []; R.walls = {}; R.lights = []; R.sel = null; R.sea = null; R.blue = [];
+  room = new THREE.Scene(); R.root = room; R.items.clear(); R.pets = []; R.walls = {}; R.lights = []; R.sel = null; R.sea = null; R.blue = []; R.toy = null;
   const S = { ...G.S, ...over }, n = R.n = G.SIZES[S.size].n, dark = R.night = night(), tall = S.window === 'win-tall';
   A.U.h.value = n / 2;
   room.add(R.hemi = new THREE.HemisphereLight(dark ? 0x9aa6ea : 0xfff6ea, dark ? 0x6a5080 : 0xf6cba8, (dark ? 1.5 : 1.6) + (tall && !dark ? .1 : 0)));
@@ -299,6 +299,39 @@ function dropPet(o) { const { x, z } = o.group.position, p = o.data; let best = 
 export function petMunch(i, r) { const o = R.pets[i]; if (o) { seat(o); o.munch(); const p = o.group.position.clone(); p.y += .9; setTimeout(() => { fx(room, 'heart', p, 6, { s: .24 }); if (r?.evolved || r?.recovered) { o.grow(); fx(room, 'star', p, 14, { s: .26 }); } }, 900); } }
 export function petPoint(i) { const o = mode === 'home' ? homePet : R.pets[i]; if (!o) return null; const v = o.group.position.clone(); v.y += mode === 'home' ? 1.08 : 1.15; v.project(cam); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * HH }; }
 
+// ── 逗貓棒：手指帶著羽毛跑，羽毛會晚一點跟上；貓追、壓低、撲
+function makeWand() { const g = new THREE.Group(), tip = new THREE.Group(), b = new THREE.SphereGeometry(1, 14, 10); g.add(tip); const add = (geo, m, par) => { const x = new THREE.Mesh(geo, m); x.castShadow = true; par.add(x); return x; };
+  [[0xe8743b, -.5, .17], [0xf3c14b, 0, .21], [0x5fb3a8, .5, .17]].forEach(([c, a, l]) => { const f = add(b, std(c), tip); f.scale.set(.05, l, .022); f.position.set(Math.sin(a) * .13, -.12 - Math.cos(a) * .07, 0); f.rotation.z = a; }); add(b, std(0xf3c14b, { metalness: .4, roughness: .35 }), tip).scale.setScalar(.055); tip.scale.setScalar(1.6);
+  const cy = new THREE.CylinderGeometry(1, 1, 1, 8), rod = add(cy, std(0xb9794a), g), line = add(cy, std(0xfff6e6), g); line.castShadow = false; const up = V(0, 1, 0), d = V(0, 0, 0);
+  const span = (m, a, c, w) => { d.copy(c).sub(a); const l = d.length() || .001; m.position.copy(a).addScaledVector(d, .5); m.scale.set(w, l, w); m.quaternion.setFromUnitVectors(up, d.divideScalar(l)); };
+  g.traverse(m => { m.raycast = () => {}; }); return { g, tip, span: (end, hand) => { span(rod, end, hand, .022); span(line, tip.position, end, .006); } }; }
+export function startToy(uid) { const f = R.items.get(uid); if (!f || R.toy) return; select(null); const w = makeWand(), at = V(lim(f.position.x, .4), .9, lim(f.position.z, .4)); room.add(w.g); w.tip.position.copy(at);
+  R.toy = { ...w, aim: V(at.x * .4, .42, at.z * .4), v: V(0, 0, 0), n: 0, still: 0 }; fx(room, 'star', at, 6, { s: .22 });
+  R.pets.forEach(o => { const p = o.data; if (p.on || solid(p.x, p.z)) { p.on = 0; p.act = null; o.group.position.y = 0; const q = openSpot(p.x, p.z); p.x = q[0]; p.z = q[1]; o.group.position.set(q[0], 0, q[1]); } o.play = { st: G.mood(p) === 'weak' ? 'out' : 'run', t: .2 + o.i * .2 }; if (o.play.st !== 'out') { o.set('happy', G.stage(p)); o.hop(); } }); }
+export function endToy() { const T = R.toy; if (!T) return 0; R.toy = null; drag = null; room.remove(T.g); T.g.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); }); R.pets.forEach(o => { o.play = null; o.group.rotation.set(0, o.group.rotation.y, 0); o.group.scale.setScalar(1); const p = o.data; if (solid(p.x, p.z)) [p.x, p.z] = openSpot(p.x, p.z); seat(o); o.wander = 3 + o.i; }); G.save(); return T.n; }
+function openSpot(x, z) { let q = [lim(x, .5), lim(z, .5)]; for (let r = .25; r < 7 && solid(...q); r += .25) for (let a = 0; a < 12; a++) { const c = [lim(x + Math.cos(a / 12 * 6.283) * r, .5), lim(z + Math.sin(a / 12 * 6.283) * r, .5)]; if (!solid(...c)) { q = c; break; } } return q; }
+function toyTo(x, y) { setRay(x, y - 46); const p = ray.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), -.42), V(0, 0, 0)); if (p) R.toy.aim.set(lim(p.x, .35), .42, lim(p.z, .35)); } // 往上挪一點，才不會被手指蓋住
+function toyStep(t, dt) { const T = R.toy, f = T.tip.position, h = Math.min(dt, .033), up = T.caught > 0 ? .1 : T.aim.y + Math.sin(t * 5) * .06; if (T.caught > 0) T.caught -= dt;
+  if (!(T.caught > 0)) { T.v.x += ((T.aim.x - f.x) * 70 - T.v.x * 11) * h; T.v.z += ((T.aim.z - f.z) * 70 - T.v.z * 11) * h; f.x += T.v.x * h; f.z += T.v.z * h; } f.y += (up - f.y) * Math.min(1, dt * 9);
+  T.tip.rotation.set(Math.max(-1, Math.min(1, T.v.z * .12)), t * 1.4, Math.max(-1, Math.min(1, -T.v.x * .12)));
+  const s = Math.sin(orbit.yaw), c = Math.cos(orbit.yaw), a = V(T.aim.x + c * .3 + s * .25, 1.5, T.aim.z - s * .3 + c * .25); T.span(a, V(a.x + c * .6 + s * .6, 2.6, a.z - s * .6 + c * .6)); }
+// 往目標走一步，前面有家具就沿著邊滑過去
+function stepTo(o, x, z, v, dt) { const p = o.data, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < .02) return; const s = Math.min(d, v * dt), nx = lim(p.x + dx / d * s, .45), nz = lim(p.z + dz / d * s, .45); let ok = true;
+  if (!solid(nx, nz)) { p.x = nx; p.z = nz; } else { const g = Math.sign(dz) || 1, k = Math.sign(dx) || 1, a = lim(p.x + k * s, .45), b = lim(p.z + g * s, .45); if (Math.abs(dx) > .05 && !solid(a, p.z)) p.x = a; else if (Math.abs(dz) > .05 && !solid(p.x, b)) p.z = b; else ok = false; }
+  o.phase = (o.phase || 0) + dt * (6 + v * 4); o.group.position.set(p.x, ok ? Math.abs(Math.sin(o.phase)) * (o.kind === 'rabbit' ? .22 : .1) : 0, p.z); }
+function playStep(o, t, dt) { const T = R.toy, P = o.play, p = o.data, f = T.tip.position, g = o.group; if (P.st === 'out') return; P.t -= dt; const dx = f.x - p.x, dz = f.z - p.z, d = Math.hypot(dx, dz), face = (x, z) => { let a = Math.atan2(x, z) - g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); g.rotation.y += a * Math.min(1, dt * 11); };
+  const cat = R.pets.find(q => q.kind === 'cat' && q.play?.st !== 'out');
+  if (o !== cat && cat) { const x = p.x - cat.data.x, z = p.z - cat.data.z, q = Math.hypot(x, z) || .01, lead = o.kind === 'mouse' ? 1.7 : .95; if (q < lead) { stepTo(o, p.x + x / q, p.z + z / q, o.kind === 'mouse' ? 2.2 : 1.4, dt); face(o.kind === 'mouse' ? x : dx, o.kind === 'mouse' ? z : dz); return; } } // 讓路給貓；老鼠看到貓就跑
+  for (const q of R.pets) if (q !== o && q !== cat && q.i < o.i) { const x = p.x - q.data.x, z = p.z - q.data.z, l = Math.hypot(x, z); if (l < .95) { stepTo(o, p.x + (l > .01 ? x / l : 1), p.z + (l > .01 ? z / l : 0), 1.2, dt); face(dx, dz); return; } } // 不要疊在一起
+  if (o.kind === 'dog') { face(dx, dz); if (d > 1.5) return stepTo(o, f.x, f.z, 1.7, dt); g.position.y = 0; if (P.t < 0) { o.hop(); P.t = 1.2 + Math.random() * 2; } return; }
+  if (o.kind !== 'cat') { face(dx, dz); g.position.y = 0; if (d < 2 && P.t < 0) { o.hop(); P.t = 1.4 + Math.random() * 1.8; } return; }
+  if (P.st === 'run') { face(dx, dz); if (d > .95 && !(P.stuck > .5)) { const x = p.x, z = p.z; stepTo(o, f.x, f.z, Math.min(3, 1.5 + d * .7), dt); P.stuck = Math.hypot(p.x - x, p.z - z) < dt * .3 ? (P.stuck || 0) + dt : 0; } else if (d < 2.6) { P.st = 'aim'; P.t = .4 + Math.random() * .45; P.stuck = 0; g.position.y = 0; } else P.stuck = 0; return; }
+  if (P.st === 'aim') { face(dx, dz); if (d > 2.7) { P.st = 'run'; g.scale.setScalar(1); g.rotation.z = 0; return; } g.scale.set(1.06, .8, 1.06); g.rotation.z = Math.sin(t * 26) * .07; if (P.t > 0) return; // 壓低、扭屁股
+    let x = f.x, z = f.z; for (let i = 0; i < 12 && solid(x, z); i++) { x += (p.x - x) * .15; z += (p.z - z) * .15; } if (solid(x, z)) { x = p.x; z = p.z; } Object.assign(P, { st: 'jump', q: 0, a: [p.x, p.z], b: [lim(x, .45), lim(z, .45)] }); g.scale.set(.94, 1.1, .94); g.rotation.z = 0; return; }
+  if (P.st === 'jump') { P.q = Math.min(1, P.q + dt / .4); const e = P.q; p.x = P.a[0] + (P.b[0] - P.a[0]) * e; p.z = P.a[1] + (P.b[1] - P.a[1]) * e; g.position.set(p.x, Math.sin(e * Math.PI) * .62, p.z); if (e < 1) return; g.scale.setScalar(1); fx(room, 'puff', V(p.x, .1, p.z), 5, { s: .3 });
+    if (Math.hypot(f.x - p.x, f.z - p.z) < .6 && T.v.lengthSq() < 9) { T.n++; T.caught = .9; T.v.set(0, 0, 0); P.st = 'rest'; P.t = 1.1; o.munch(); fx(room, 'heart', V(p.x, .95, p.z), 5, { s: .24 }); hooks.onCatch?.(o.i, T.n); } else { P.st = 'rest'; P.t = .4; } return; }
+  if (P.t < 0) { P.st = 'run'; if (d < .8) o.hop(); } }
+
 // ── 手指
 const touches = new Map(); let drag = null, pinch = 0;
 const setRay = (x, y) => { const r = cv.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), cam); };
@@ -308,6 +341,7 @@ function bind() {
   cv.addEventListener('pointerdown', e => { cv.setPointerCapture?.(e.pointerId); touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (mode === 'home') { if (homePet && !falling) hooks.onTapPet?.(G.S.active); return; } if (mode !== 'room') return;
     if (touches.size === 2) { if (drag) endDrag(false); const [a, b] = [...touches.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); return; }
+    if (R.toy) { drag = { id: e.pointerId, kind: 'toy' }; toyTo(e.clientX, e.clientY); return; }
     const h = pick(e.clientX, e.clientY); drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, ...(h && !h.sea ? startOf(h.o, h.point) : { kind: 'orbit', sea: !!h }) }; });
   cv.addEventListener('pointermove', e => { const t = touches.get(e.pointerId); if (!t || mode !== 'room') return; const dx = e.clientX - t.x, dy = e.clientY - t.y; t.x = e.clientX; t.y = e.clientY;
     if (touches.size === 2) { const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch > 0) orbit.tz = Math.max(.6, Math.min(2, orbit.tz * d / pinch)); pinch = d; return; }
@@ -322,7 +356,7 @@ function startOf(o, point) { if (o.userData.pet) return { kind: 'pet', o, pet: o
 export function dragFromTray(uid, id, x, y) { const o = putItem(uid); if (!o || o === 'full') return o; touches.set(id, { x, y }); drag = { id, sx: x, sy: y, moved: true, ...startOf(o, V(o.position.x, 0, o.position.z)), fresh: true }; drag.grab = V(0, 0, 0); return o; }
 export function trayMove(id, x, y) { const t = touches.get(id); if (drag && drag.id === id && t) { move(x, y, x - t.x, y - t.y); t.x = x; t.y = y; } }
 export function trayUp(id) { touches.delete(id); if (drag && drag.id === id) endDrag(true); }
-function move(x, y, dx, dy) { const D = drag; if (!D.moved && Math.hypot(x - D.sx, y - D.sy) < 7) return; const first = !D.moved; D.moved = true;
+function move(x, y, dx, dy) { const D = drag; if (D.kind === 'toy') { if (R.toy) toyTo(x, y); return; } if (!D.moved && Math.hypot(x - D.sx, y - D.sy) < 7) return; const first = !D.moved; D.moved = true;
   if (D.kind === 'orbit') { orbit.yaw -= dx * .0075; orbit.pitch = Math.max(.3, Math.min(1.25, orbit.pitch + dy * .005)); return; }
   setRay(x, y);
   if (D.kind === 'pet') { const p = ray.ray.intersectPlane(floorPlane, V(0, 0, 0)); if (!p) return; if (first) { D.pet.data.on = 0; D.pet.data.act = null; D.pet.set(G.mood(D.pet.data) === 'weak' ? 'weak' : 'happy', G.stage(D.pet.data)); } D.o.position.set(lim(p.x, .4), .35, lim(p.z, .4)); D.o.rotation.y = orbit.yaw; return; }
@@ -335,7 +369,7 @@ function move(x, y, dx, dy) { const D = drag; if (!D.moved && Math.hypot(x - D.s
   place(D.o); if (LAMP[D.it.name] || d.tank) lamps();
   D.bad = blocked(D.it); D.o.userData.mesh.material.emissive.set(D.bad ? 0xc03a2a : 0); D.o.userData.mesh.material.emissiveIntensity = .5; R.ring.material.color.set(D.bad ? 0xc03a2a : 0xe8743b);
   R.pets.forEach(p => p.data.on === D.it.uid && seat(p)); }
-function endDrag(ok) { const D = drag; drag = null; if (!D) return;
+function endDrag(ok) { const D = drag; drag = null; if (!D || D.kind === 'toy') return;
   if (D.kind === 'orbit') { if (ok && !D.moved) { select(null); if (D.sea) hooks.onSelect?.({ sea: true }); } return; }
   if (D.kind === 'pet') { if (D.moved) dropPet(D.pet); else if (ok) { D.pet.hop(); fx(room, 'heart', D.o.position.clone().add(V(0, .95, 0)), 4, { s: .22 }); hooks.onTapPet?.(D.pet.i); } return; }
   D.o.userData.mesh.material.emissive.set(0); R.ring.material.color.set(0xe8743b);
@@ -350,13 +384,14 @@ function frame(t, dt) { if (!(++tick % 3)) for (const l of R.lights) if (l.castS
   A.U.t.value = t % 1000; fxStep(dt); fallStep(dt); const wet = o => o.userData.swim?.step(t, dt); if (mode === 'room' || mode === 'peek') { for (const [, o] of R.items) wet(o); if (R.sea) wet(R.sea); } if (show?.fish) { show.fish.anim(t, .06); show.fish.root.position.y = .72 + Math.sin(t * 1.6) * .05; }  if (show && mode === 'show') show.o.children.forEach(wet);
   if (mode === 'show') { if (!area) return; showT += dt; const q = Math.min(1, showT / .5), d = fit(1.32), s = calm ? 1 : Math.max(.01, back(q)); show.o.scale.setScalar(s); show.o.rotation.y = show.pet || show.fish ? Math.sin(t * .8) * .5 : showT * .55 + .4; show.pet?.update(t, dt); cam.position.set(0, .55 + d * .24, d); cam.lookAt(0, .48, 0); renderer.render(stageS, cam); hooks.onFrame?.(); return; }
   if (mode === 'home') { if (homePet?.zzz(dt)) fx(stageS, 'z', V(.4, .75, .3), 1, { s: .24 }); const tall = HH > W; cam.position.set(0, 1.25, tall ? 7.4 : 6.8); cam.lookAt(0, tall ? .32 : .38, 0); homePet?.update(t, dt); renderer.render(stageS, cam); hooks.onFrame?.(); return; }
-  if (mode === 'room' && night() !== R.night && !drag) buildRoom();
+  if (mode === 'room' && night() !== R.night && !drag && !R.toy) buildRoom();
   orbit.zoom += (orbit.tz - orbit.zoom) * Math.min(1, dt * 12);
   const peek = mode === 'peek'; if (peek && !area) return; showT += dt; if (intro > 0) intro = calm ? 0 : Math.max(0, intro - dt * 1.3); const e = intro * intro * intro;
   const n = R.n, yaw = peek ? .95 + Math.sin(showT * .4) * .22 : orbit.yaw + e * .7, pit = peek ? .5 : orbit.pitch, dist = peek ? fit(n * .82) : n * 2.9 / Math.min(1, W / HH * 1.12) / orbit.zoom * (1 + e * .35), c = Math.cos(pit); cam.position.set(Math.sin(yaw) * c * dist, Math.sin(pit) * dist + 1, Math.cos(yaw) * c * dist); cam.lookAt(0, .75, 0);
   for (const w in R.walls) R.walls[w].g.visible = cam.position.clone().sub(wallPos(w, 0, 0)).dot(NORM[w]) > 0;
   for (const [, o] of R.items) { o.visible = !hiddenWall(o); const u = o.userData; if (u.drop > 0) { u.drop = calm ? 0 : Math.max(0, u.drop - dt * 2.4); const q = 1 - u.drop, w = Math.sin(q * Math.PI * 3) * u.drop * .22; o.scale.set(1 - w * .6, 1 + w, 1 - w * .6); } }
-  for (const p of R.pets) { if (!(drag && drag.pet === p)) wander(p, dt); p.update(t, dt); if (p.zzz(dt)) fx(room, 'z', p.group.position.clone().add(V(.3, .75, .2)), 1, { s: .32 }); }
+  if (R.toy) toyStep(t, dt);
+  for (const p of R.pets) { if (R.toy) playStep(p, t, dt); else if (!(drag && drag.pet === p)) wander(p, dt); p.update(t, dt); if (!R.toy && p.zzz(dt)) fx(room, 'z', p.group.position.clone().add(V(.3, .75, .2)), 1, { s: .32 }); }
   if (R.sel) { const it = R.sel.userData.item, d = G.ITEM[it.name]; R.ring.visible = R.sel.visible; R.ring.scale.setScalar(d.layer === 'wall' ? .8 : d.w > 1 ? 1.35 : .72); if (d.layer === 'wall') { R.ring.position.copy(R.sel.position); R.ring.position.y += it.name === '圓形窗簾' ? .9 : .52; R.ring.rotation.set(0, ROT[it.wall], 0); } else { R.ring.position.set(it.x, .03, it.z); R.ring.rotation.set(-Math.PI / 2, 0, 0); } }
   renderer.render(room, cam); hooks.onFrame?.();
 }
