@@ -1,0 +1,9 @@
+const { chromium } = require('/opt/node22/lib/node_modules/playwright'); const os = require('os');
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+ const run = async (n, w, h, f) => { const c = await b.newContext({ viewport: { width: w, height: h } }), p = await c.newPage(); p.on('pageerror', e => console.log('ERR', n, e.message)); await p.goto('file://' + os.homedir() + '/quiz/dist/trial.html#test'); await p.waitForTimeout(500); await f(p); await p.screenshot({ path: `/tmp/M-${n}.png` }); };
+ await Promise.all([
+  run('shop', 390, 760, async p => { await p.evaluate(() => __t.go('shop')); await p.getByRole('button', { name: /^老鼠/ }).click(); await p.waitForTimeout(1200); }),
+  run('food', 390, 760, async p => { await p.evaluate(() => __t.go('shop')); await p.getByRole('button', { name: '飼料', exact: true }).click(); await p.getByRole('button', { name: /^洞洞起司塊/ }).click(); await p.waitForTimeout(1200); }),
+  run('home', 390, 760, async p => { await p.evaluate(() => { const { G } = __t; Object.keys(G.PETS).forEach(k => G.buyPet(k)); G.S.active = 3; G.buyFood(G.FOODS[5]); G.S.pets[3].xp = 20; G.save(); }); await p.reload(); await p.waitForTimeout(900); console.log('重開後', await p.evaluate(() => __t.G.S.pets.map(x => x.kind) + ' 存糧 ' + JSON.stringify(__t.G.S.foods))); await p.evaluate(() => __t.go('home')); await p.waitForTimeout(700); await p.locator('.food', { hasText: '起司' }).click(); await p.waitForTimeout(1800); console.log('餵起司後今日', await p.evaluate(() => __t.G.fedToday(__t.G.S.pets[3]))); }),
+  run('room', 1180, 820, async p => { await p.evaluate(() => { globalThis.MOCHI_NIGHT = false; const { G } = __t; Object.keys(G.PETS).forEach(k => G.buyPet(k)); __t.go('room'); }); await p.waitForTimeout(3500); }),
+ ]); await b.close(); })();
