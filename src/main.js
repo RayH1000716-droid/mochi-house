@@ -23,7 +23,7 @@ const petLine = i => { const p = G.S.pets[i]; if (p) say(i, G.line(p.kind, p.act
 function go(v) { clearInterval(timer); pulling = false; view = v; sel = null; $('#bubble').hidden = true; bubbleFor = null; render(); M.music(G.S.music, v === 'quiz'); }
 function render() {
   coins(); const h = new Date().getHours(); document.body.classList.toggle('night', view === 'room' && (globalThis.MOCHI_NIGHT ?? (h >= 18 || h < 6)));
-  $('#where').textContent = { home: G.TRIAL ? '麻糬小屋（試玩）' : '麻糬小屋', quiz: '刷題', shop: '商城', room: '房間', set: '設定' }[view]; $('#where').className = view === 'room' ? 'on3d' : '';
+  $('#where').textContent = { home: G.ADMIN ? '測試區' : G.TRIAL ? '麻糬小屋（試玩）' : '麻糬小屋', quiz: '刷題', shop: '商城', room: '房間', set: '設定' }[view]; $('#where').className = view === 'room' ? 'on3d' : '';
   $('#tabs').hidden = view === 'quiz' && rd && rd.i < rd.list.length;
   $('#tabs').replaceChildren(...[['home', '我的家'], ['quiz', '刷題'], ['shop', '商城'], ['room', '房間']].map(([k, n]) => el('button', { on: () => { SNDpop(); if (k === 'quiz') rd = null; go(k); }, 'aria-current': view === k ? 'page' : null }, n)));
   const mode = view === 'home' ? 'home' : view === 'room' ? 'room' : 'off'; R3.setMode(mode); $('#cv').style.visibility = mode === 'off' && view !== 'shop' ? 'hidden' : 'visible'; $('#cv').style.pointerEvents = view === 'shop' ? 'none' : ''; document.body.dataset.view = view;
@@ -121,12 +121,20 @@ function chip(name, uids) { const b = el('button', { cls: 'chip', 'aria-label': 
   b.addEventListener('pointermove', e => { if (!s || s.d || s.id !== e.pointerId) return; if (s.y - e.clientY > 16) { s.d = true; pulling = true; const id = e.pointerId; const mv = v => v.pointerId === id && R3.trayMove(id, v.clientX, v.clientY), up = v => { if (v.pointerId !== id) return; removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); R3.trayUp(id); pulling = false; tray(); }; const o = R3.dragFromTray(uids[0], id, e.clientX, e.clientY); if (!o || o === 'full') { pulling = false; return full(o); } addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up); } });
   b.addEventListener('pointercancel', () => { s = null; }); b.addEventListener('click', () => { if (s?.d) return; SNDpop(); full(R3.putItem(uids[0])); }); return b; }
 
+function trialBox(box) { const b = (t, on) => el('button', { cls: 'ghost', on }, t), need = fn => () => G.S.pets.length || G.S.fish.length ? fn() : toast('先買一隻寵物');
+  return [box(G.ADMIN ? '測試工具' : '試玩工具', '正式版沒有這些按鈕，在這裡怎麼玩都不會動到正式版的存檔。' + (G.BUILD ? `版本 ${G.BUILD}` : ''), el('div', { cls: 'row' },
+      b('加一萬塊', () => { G.S.coins += 10000; G.save(); coins(); toast('加了一萬'); }), b('錢歸零', () => { G.S.coins = 0; G.save(); coins(); toast('現在是 0 元'); }),
+      b('寵物和魚全搬進來', () => { G.trialFull(); go('room'); toast('全員到齊'); }),
+      b('過一天', need(() => { G.trialSkip(1); go('home'); toast('過了一天'); })), b('假裝三天沒餵', need(() => { G.trialSkip(); go('home'); })),
+      b('寵物長大一階', () => { if (!G.S.pets.length) return toast('先買一隻寵物'); const r = G.trialGrow(); go('home'); toast(r ? '變回小時候了' : '長大一階'); }),
+      b('切換白天／晚上', () => { const h = new Date().getHours(); globalThis.MOCHI_NIGHT = !(globalThis.MOCHI_NIGHT ?? (h >= 18 || h < 6)); go('room'); toast(globalThis.MOCHI_NIGHT ? '現在是晚上' : '現在是白天'); }))),
+    box('檢查題目', '打勾的是正確答案。上線前可以從頭看一遍。', el('details', { cls: 'qs' }, el('summary', {}, `打開全部 ${G.BANK.length} 題`), ...G.BANK.map((q, i) => el('div', {}, el('b', {}, `${i + 1}. ${q.q}`), ...q.options.map((o, k) => el('span', { cls: k === q.answer ? 'ok' : '' }, (k === q.answer ? '✓ ' : '') + o)), q.explain && el('small', {}, q.explain)))))]; }
 function settings() {
   const out = el('textarea', { readOnly: true, 'aria-label': '備份碼', value: G.backup() }), inp = el('textarea', { placeholder: '貼上備份碼', 'aria-label': '貼上備份碼' }), bank = el('textarea', { placeholder: '貼上題目，格式是 [{"q":"題目","options":["A","B","C","D"],"answer":0,"explain":"解析"}]', 'aria-label': '貼上題目' });
   const twice = (label, warn, fn) => { let armed = 0; const b = el('button', { cls: 'ghost', on: () => { if (!armed) { armed = 1; b.textContent = warn; setTimeout(() => { armed = 0; b.textContent = label; }, 4000); } else fn(); } }, label); return b; };
   const box = (t, p, ...k) => el('div', { cls: 'set' }, el('h2', {}, t), el('p', {}, p), ...k);
   ui.append(el('section', { cls: 'sheet' }, el('div', { cls: 'wrap' },
-    G.TRIAL && box('試玩工具', '只有試玩版有，正式版不會出現。', el('div', { cls: 'row' }, el('button', { cls: 'ghost', on: () => { G.S.coins += 10000; G.save(); coins(); toast('加了一萬'); } }, '再加一萬'), el('button', { cls: 'ghost', on: () => { if (!G.S.pets.length) return toast('先買一隻寵物'); G.trialSkip(); go('home'); } }, '假裝三天沒餵'), el('button', { cls: 'ghost', on: () => { const h = new Date().getHours(); globalThis.MOCHI_NIGHT = !(globalThis.MOCHI_NIGHT ?? (h >= 18 || h < 6)); go('room'); toast(globalThis.MOCHI_NIGHT ? '現在是晚上' : '現在是白天'); } }, '切換白天／晚上'))),
+    G.TRIAL && trialBox(box),
     !G.storageOK && box('現在沒辦法存檔', '這個瀏覽器不讓我存東西，關掉以後進度會不見。先複製下面的備份碼。'),
     box('備份', '進度只存在這台 iPad。偶爾複製備份碼貼到備忘錄，寵物不見時可以救回來。', out, el('div', { cls: 'row' }, el('button', { cls: 'big', on: async () => { try { await navigator.clipboard.writeText(out.value); toast('複製好了，貼到備忘錄吧'); } catch { out.focus(); out.select(); toast('已經選起來了，按「拷貝」'); } } }, '複製備份碼'))),
     box('用備份碼救回來', '會換掉現在的進度。', inp, el('div', { cls: 'row' }, twice('救回進度', '再按一次，換掉現在的進度', () => { if (G.restore(inp.value)) { toast('救回來了！'); go('home'); } else toast('備份碼不完整，現在的進度沒有動'); }))),

@@ -2,7 +2,8 @@
 import TEXT from './text.json';
 export const LINES = TEXT.lines;
 export const TRIAL = !!globalThis.MOCHI_TRIAL; // 試玩版：一萬塊、房間直接開，存檔和正式版分開
-export const KEY = TRIAL ? 'mochi-quiz-trial' : 'mochi-quiz-v1', BANK_KEY = 'mochi-quiz-bank-v1';
+export const ADMIN = globalThis.MOCHI_TRIAL === 'admin', BUILD = globalThis.MOCHI_BUILD || ''; // 網站上的測試區
+export const KEY = TRIAL ? 'mochi-quiz-trial' : 'mochi-quiz-v1', BANK_KEY = TRIAL ? 'mochi-quiz-bank-trial' : 'mochi-quiz-bank-v1';
 const DAY = 864e5;
 export const PETS = { cat: '貓', dog: '狗', rabbit: '兔子', mouse: '老鼠' };
 export const PET_PRICE = 40, ROUND = 10, PAID_ROUNDS = 5, FULL = 3;
@@ -72,7 +73,9 @@ export function clean(o) {
 export let S = fresh(), storageOK = true;
 export function load() { try { const raw = localStorage.getItem(KEY); if (raw) S = clean(JSON.parse(raw)) || S; } catch { storageOK = false; } }
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; } catch { storageOK = false; } }
-export function trialSkip() { for (const k in S.tank) { S.tank[k].fed -= 3.1 * DAY; S.tank[k].key = ''; } S.pets.forEach(p => { p.lastFed -= 3.1 * DAY; p.fedKey = ''; p.fed = 0; }); save(); }
+export function trialSkip(d = 3.1) { S.day.rounds = 0; for (const k in S.tank) { S.tank[k].fed -= d * DAY; S.tank[k].key = ''; } S.pets.forEach(p => { p.lastFed -= d * DAY; p.fedKey = ''; p.fed = 0; }); save(); }
+export function trialGrow() { const top = S.pets.every(p => p.xp >= 18); S.pets.forEach(p => { p.xp = top ? 0 : p.xp >= 6 ? 18 : 6; }); save(); return top; }
+export function trialFull() { const c = S.coins; S.coins = 1e6; for (const k in PETS) buyPet(k); useDeco(DECO.find(d => d.id === 'aq-wall')); useDeco(DECO.find(d => d.id === 'win-tall')); const ks = Object.keys(FISH); for (let i = 0; i < 12 && buyFish(ks[i % ks.length]); i++); S.coins = c; save(); }
 export function reset() { S = fresh(); save(); }
 const sum = str => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); };
 export function backup() { const b = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(S)))); return `MOCHI.${sum(b)}.${b}`; }
