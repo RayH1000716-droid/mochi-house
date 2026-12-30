@@ -92,7 +92,7 @@ export const LIMIT = ADMIN;
 export const playLeft = () => { const d = today(); return Math.max(0, (d.sec || 0) - (d.used || 0)); };
 export const addPlay = s => { const d = today(); d.sec = (d.sec || 0) + s; };
 export function usePlay() { const d = today(); d.used = (d.used || 0) + 1; if (d.used % 5 === 0 || !playLeft()) save(); return playLeft(); }
-export const TIME = { price: 20, sec: 300, max: 2 }; // 用錢買時間，一天有次數限制
+export const TIME = { price: 50, sec: 300, max: 2 }; // 用錢買時間，一天有次數限制
 export const timeLeft = () => TIME.max - (today().bought || 0);
 export function buyTime() { if (!LIMIT || timeLeft() <= 0 || !pay(TIME.price)) return false; const d = today(); d.bought = (d.bought || 0) + 1; addPlay(TIME.sec); save(); return true; }
 export const roomOpen = () => LIMIT ? playLeft() > 0 : TRIAL || today().rounds > 0;
