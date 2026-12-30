@@ -21,6 +21,11 @@ function flyCoins(src, n) { if (calm || !n) return; const a = src.getBoundingCli
 function onFrame() { const b = $('#bubble'); if (bubbleFor == null || performance.now() > bubbleT || (view !== 'home' && view !== 'room')) { b.hidden = true; bubbleFor = null; return; } const p = R3.petPoint(bubbleFor); if (!p) { b.hidden = true; return; } b.hidden = false; const x = Math.max(b.offsetWidth / 2 + 8, Math.min(innerWidth - b.offsetWidth / 2 - 8, p.x)); b.style.transform = `translate(${x}px,${Math.max(76, p.y - 12)}px) translate(-50%,-100%)`; }
 let toy = false, toyN = 0, criedAt = 0; // 連點的時候不要疊成一團
 function cry(kind, mood, wait = 0) { if (!G.S.sound || performance.now() - criedAt < 220) return; criedAt = performance.now(); try { const ac = M.ctx(); voice(ac, ac.destination, kind, mood, ac.currentTime + wait + .02); } catch {} }
+// 彩蛋：晚上摸老鼠，每十次裡隨便挑一次，換成一段錄音
+let eggBuf = null, eggN = 0, eggAt = Math.floor(Math.random() * 10);
+function egg() { const raw = globalThis.MOCHI_EGG; if (!raw || !R3.isNight() || !G.S.sound || performance.now() < criedAt) return false; const hit = eggN === eggAt; if (++eggN === 10) { eggN = 0; eggAt = Math.floor(Math.random() * 10); }
+  try { const ac = M.ctx(); eggBuf ||= new Promise((ok, no) => ac.decodeAudioData(Uint8Array.from(atob(raw), c => c.charCodeAt(0)).buffer, ok, no)); if (!hit) return false;
+    criedAt = performance.now() + 1500; eggBuf.then(b => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = .6; s.connect(g).connect(ac.destination); s.start(); criedAt = performance.now() + b.duration * 1000; }).catch(() => { eggBuf = null; }); return true; } catch { return false; } }
 const petLine = i => { const p = G.S.pets[i]; if (!p) return; const m = p.act === 'sleep' ? 'sleep' : G.mood(p); say(i, G.line(p.kind, m)); cry(p.kind, m); };
 
 function go(v) { clearInterval(timer); pulling = false; view = v; sel = null; toy = false; $('#bubble').hidden = true; bubbleFor = null; render(); M.music(G.S.music, v === 'quiz'); }
@@ -155,7 +160,7 @@ function settings() {
 }
 
 G.load(); G.loadBank(DEMO);
-try { T = R3.thumbs(); R3.init($('#cv'), { onFrame, onSelect: i => { sel = i; tray(); }, onCatch: (i, n) => { toyN = n; cry('cat', 'happy'); if (n === 1 || n % 5 === 0) say(i, n === 1 ? '抓到了！' : '我可是專業的。'); const c = $('#caught'); if (c) c.textContent = `撲到 ${n} 次`; }, onTapPet: i => { if (view === 'home') R3.petReact(); petLine(i); }, onBad: s => toast(s ? '放不下，先收進抽屜' : '這裡有東西了'),
+try { T = R3.thumbs(); R3.init($('#cv'), { onFrame, onSelect: i => { sel = i; tray(); }, onCatch: (i, n) => { toyN = n; cry('cat', 'happy'); if (n === 1 || n % 5 === 0) say(i, n === 1 ? '抓到了！' : '我可是專業的。'); const c = $('#caught'); if (c) c.textContent = `撲到 ${n} 次`; }, onTapPet: i => { if (view === 'home') R3.petReact(); if (G.S.pets[i]?.kind === 'mouse') egg(); petLine(i); }, onBad: s => toast(s ? '放不下，先收進抽屜' : '這裡有東西了'),
   onPetAct: (i, act) => { const p = G.S.pets[i]; if (act === 'eat') { const f = G.FOODS.find(x => G.S.foods[x.name]); if (G.fedToday(p) >= G.FULL) say(i, G.line(p.kind, 'full')); else if (f) { if (feed(f.name, i)) toast(`吃了一份${f.name}`); } else toast('碗是空的，商城有賣飼料'); } else if (act) say(i, act === 'sleep' ? G.line(p.kind, 'sleep') : G.line(p.kind, G.mood(p))); } }); }
 catch (e) { console.error(e); ui.append(el('div', { cls: 'lock' }, el('div', {}, el('h2', {}, '3D 畫面打不開'), el('p', {}, '請更新 iPad 系統，或換一個瀏覽器試試。')))); throw e; }
 $('#gear').addEventListener('click', () => { rd = null; go('set'); });
