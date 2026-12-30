@@ -3,6 +3,7 @@ const r = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'), put = (h, k, v) => h.replace(k, () => v);
 let h = fs.readFileSync('src/index.html', 'utf8');
 h = put(h, '/*CSS*/', fs.readFileSync('src/style.css', 'utf8')); h = put(h, '/*BANK*/', fs.readFileSync('src/questions.json', 'utf8').replace(/</g, '\\u003c')); h = put(h, '/*JS*/', js);
+h = fs.existsSync('bank/math6.json') ? h.replace(fs.readFileSync('src/questions.json', 'utf8').replace(/</g, '\\u003c'), () => JSON.stringify(JSON.parse(fs.readFileSync('bank/math6.json', 'utf8'))).replace(/</g, '\\u003c')) : h; // 有正式題庫就用正式的
 const egg = fs.existsSync('egg.mp3') ? `; window.MOCHI_EGG = '${fs.readFileSync('egg.mp3').toString('base64')}'` : '';
 fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/index.html', h); fs.writeFileSync('dist/trial.html', h.replace('<title>麻糬小屋</title>', '<title>麻糬小屋</title>\n<script>window.MOCHI_TRIAL = true' + egg + '</script>'));
 const stamp = new Date().toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });

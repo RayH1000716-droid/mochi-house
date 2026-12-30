@@ -1,5 +1,7 @@
 // 規則和存檔，不碰畫面
 import TEXT from './text.json';
+import FIGS from './figs.json';
+export { FIGS };
 export const LINES = TEXT.lines;
 export const TRIAL = !!globalThis.MOCHI_TRIAL; // 試玩版：一萬塊、房間直接開，存檔和正式版分開
 export const ADMIN = globalThis.MOCHI_TRIAL === 'admin', BUILD = globalThis.MOCHI_BUILD || ''; // 網站上的測試區
@@ -87,6 +89,7 @@ export function restore(code) {
 export const today = () => { if (S.day.key !== dayKey()) S.day = { key: dayKey(), rounds: 0 }; return S.day; };
 export const roomOpen = () => TRIAL || today().rounds > 0;
 // 題庫
+export const isSample = () => BANK[0]?.unit === '示範';
 export let BANK = [], bankIsDemo = true;
 export function parseBank(text) {
   const m = String(text).match(/\[[\s\S]*\]/); let a; try { a = JSON.parse(m ? m[0] : ''); } catch { throw Error('看不懂這段題目，要貼整段 [ … ]'); }
@@ -98,7 +101,7 @@ export function parseBank(text) {
     const options = q.options.map(o => String(o).trim());
     if (new Set(options).size !== options.length) bad('有兩個一樣的選項');
     if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer >= options.length) bad('答案不在選項裡');
-    out.push({ key: sum(q.q.trim() + '|' + options[q.answer]), unit: String(q.unit || ''), q: q.q.trim(), options, answer: q.answer, explain: String(q.explain || '') });
+    out.push({ key: sum(q.q.trim() + '|' + options[q.answer]), unit: String(q.unit || ''), q: q.q.trim(), options, answer: q.answer, explain: String(q.explain || ''), fig: Object.hasOwn(FIGS, q.fig) ? q.fig : '' });
   });
   if (!out.length) throw Error('裡面沒有題目');
   return out.filter((q, i) => out.findIndex(p => p.key === q.key) === i);

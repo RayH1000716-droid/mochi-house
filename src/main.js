@@ -60,18 +60,21 @@ function feed(name, roomPet) { const i = roomPet ?? G.S.active, p = G.S.pets[i],
   if (view === 'home') { R3.dropFood(name, r); ui.replaceChildren(); home(); } else R3.petMunch(i, r);
   cry(p.kind, r.full ? 'full' : 'happy', view === 'home' ? 1.5 : .4); say(i, G.line(p.kind, r.full ? 'full' : 'happy')); if (r.recovered) toast(`${G.PETS[p.kind]}澎回來了！`); else if (r.evolved) toast(`${G.PETS[p.kind]}長大了！`); return true; }
 
+// 題目裡的 {1/3} 排成直的分數；圖都是程式內建的，貼上來的題目只能點名用哪一張
+const rich = t => String(t).split(/(\{[^{}/]+\/[^{}/]+\})/).map(p => { const m = p.match(/^\{(.+)\/(.+)\}$/); return m ? el('span', { cls: 'frac', role: 'img', 'aria-label': `${m[2]} 分之 ${m[1]}` }, el('i', {}, m[1]), el('i', {}, m[2])) : p; });
+const figure = q => { if (!q.fig) return null; const d = el('div', { cls: 'fig' }); d.innerHTML = G.FIGS[q.fig]; return d; };
 function quiz() {
   if (!rd) { const d = G.today(), wrong = G.BANK.filter(q => G.S.q[q.key]?.w).length, paid = d.rounds < G.PAID_ROUNDS;
-    ui.append(el('section', { cls: 'sheet' }, el('div', { cls: 'wrap done' }, el('h1', {}, paid ? '來練一回吧' : '今天的錢賺滿了'), el('p', {}, paid ? `一回 ${Math.min(G.ROUND, G.BANK.length)} 題。今天練了 ${d.rounds} 回，前 ${G.PAID_ROUNDS} 回有錢拿。` : '還想練可以繼續，只是不會再發錢。去陪寵物也很好。'), wrong > 0 && el('p', {}, `有 ${wrong} 題之前答錯，這次弄懂會拿到比較多錢。`), G.bankIsDemo && el('p', {}, '現在放的是示範題，課本題目可以從設定換上去。'), el('button', { cls: 'big', on: () => { rd = G.newRound(); render(); } }, '開始'))));
+    ui.append(el('section', { cls: 'sheet' }, el('div', { cls: 'wrap done' }, el('h1', {}, paid ? '來練一回吧' : '今天的錢賺滿了'), el('p', {}, paid ? `一回 ${Math.min(G.ROUND, G.BANK.length)} 題。今天練了 ${d.rounds} 回，前 ${G.PAID_ROUNDS} 回有錢拿。` : '還想練可以繼續，只是不會再發錢。去陪寵物也很好。'), wrong > 0 && el('p', {}, `有 ${wrong} 題之前答錯，這次弄懂會拿到比較多錢。`), G.isSample() && el('p', {}, '現在放的是示範題，課本題目可以從設定換上去。'), el('button', { cls: 'big', on: () => { rd = G.newRound(); render(); } }, '開始'))));
     return; }
   if (rd.i >= rd.list.length) return result();
   const cur = rd.list[rd.i], opts = G.mixOptions(cur.q), wrongBefore = !cur.retry && G.S.q[cur.q.key]?.w; let done = false;
-  const after = el('div'), btns = opts.map(o => el('button', { cls: 'opt', on: () => pick(o) }, o.text));
-  ui.append(el('section', { cls: 'sheet' }, el('div', { cls: 'wrap' }, el('div', { cls: 'meta' }, el('span', { cls: cur.retry || wrongBefore ? 'tag' : '' }, cur.retry ? '再試一次剛剛錯的' : wrongBefore ? '之前答錯過，弄懂拿大獎' : cur.q.unit), el('span', {}, `${rd.i + 1}／${rd.list.length}`)), el('div', { cls: 'bar' }, el('i', { style: `width:${rd.i / rd.list.length * 100}%` })), el('h1', { cls: 'q' }, cur.q.q), el('div', { cls: 'opts' }, btns), after)));
+  const after = el('div'), btns = opts.map(o => el('button', { cls: 'opt', on: () => pick(o) }, el('span', {}, rich(o.text))));
+  ui.append(el('section', { cls: 'sheet' }, el('div', { cls: 'wrap' }, el('div', { cls: 'meta' }, el('span', { cls: cur.retry || wrongBefore ? 'tag' : '' }, cur.retry ? '再試一次剛剛錯的' : wrongBefore ? '之前答錯過，弄懂拿大獎' : cur.q.unit), el('span', {}, `${rd.i + 1}／${rd.list.length}`)), el('div', { cls: 'bar' }, el('i', { style: `width:${rd.i / rd.list.length * 100}%` })), el('h1', { cls: 'q' }, rich(cur.q.q)), figure(cur.q), el('div', { cls: 'opts' }, btns), after)));
   function pick(o) { if (done) return; done = true; const r = G.answer(rd, o.ok); coins(); beep(o.ok ? SND.ok : SND.no); if (r.gain) flyCoins(btns[opts.indexOf(o)], r.gain);
     btns.forEach((b, i) => { b.disabled = true; b.classList.add(opts[i].ok ? 'ok' : opts[i] === o ? 'no' : 'dim'); });
     const nx = el('button', { cls: 'big', on: () => { rd.i++; if (rd.i >= rd.list.length) rd.bonus = G.finish(rd); render(); } }, '下一題');
-    after.className = 'after'; after.append(el('div', {}, el('b', {}, o.ok ? (r.fixed ? '你把它弄懂了！' : '答對了') : '差一點，看一下為什麼', r.gain ? el('span', {}, `　+${r.gain} `, coin()) : null), cur.q.explain), nx);
+    after.className = 'after'; after.append(el('div', {}, el('b', {}, o.ok ? (r.fixed ? '你把它弄懂了！' : '答對了') : '差一點，看一下為什麼', r.gain ? el('span', {}, `　+${r.gain} `, coin()) : null), el('span', {}, rich(cur.q.explain))), nx);
     if (!o.ok) { let s = 3; nx.disabled = true; nx.textContent = `看一下 ${s}`; timer = setInterval(() => { if (--s) nx.textContent = `看一下 ${s}`; else { clearInterval(timer); nx.disabled = false; nx.textContent = '下一題'; } }, 1000); }
     after.scrollIntoView({ block: 'end', behavior: 'smooth' }); }
 }
@@ -144,7 +147,7 @@ function trialBox(box) { const b = (t, on) => el('button', { cls: 'ghost', on },
       b('寵物長大一階', () => { if (!G.S.pets.length) return toast('先買一隻寵物'); const r = G.trialGrow(); go('home'); toast(r ? '變回小時候了' : '長大一階'); }),
       G.ADMIN && b('離開測試區', () => { localStorage.removeItem('mochi-admin'); location.href = '../'; }),
       b('切換白天／晚上', () => { const h = new Date().getHours(); globalThis.MOCHI_NIGHT = !(globalThis.MOCHI_NIGHT ?? (h >= 18 || h < 6)); go('room'); toast(globalThis.MOCHI_NIGHT ? '現在是晚上' : '現在是白天'); }))),
-    box('檢查題目', '打勾的是正確答案。上線前可以從頭看一遍。', el('details', { cls: 'qs' }, el('summary', {}, `打開全部 ${G.BANK.length} 題`), ...G.BANK.map((q, i) => el('div', {}, el('b', {}, `${i + 1}. ${q.q}`), ...q.options.map((o, k) => el('span', { cls: k === q.answer ? 'ok' : '' }, (k === q.answer ? '✓ ' : '') + o)), q.explain && el('small', {}, q.explain)))))]; }
+    box('檢查題目', '打勾的是正確答案。上線前可以從頭看一遍。', el('details', { cls: 'qs' }, el('summary', {}, `打開全部 ${G.BANK.length} 題`), ...G.BANK.map((q, i) => el('div', {}, el('b', {}, `${i + 1}. `, rich(q.q)), figure(q), ...q.options.map((o, k) => el('span', { cls: k === q.answer ? 'ok' : '' }, k === q.answer ? '✓ ' : '', rich(o))), q.explain && el('small', {}, rich(q.explain))))))]; }
 function settings() {
   const out = el('textarea', { readOnly: true, 'aria-label': '備份碼', value: G.backup() }), inp = el('textarea', { placeholder: '貼上備份碼', 'aria-label': '貼上備份碼' }), bank = el('textarea', { placeholder: '貼上題目，格式是 [{"q":"題目","options":["A","B","C","D"],"answer":0,"explain":"解析"}]', 'aria-label': '貼上題目' });
   const twice = (label, warn, fn) => { let armed = 0; const b = el('button', { cls: 'ghost', on: () => { if (!armed) { armed = 1; b.textContent = warn; setTimeout(() => { armed = 0; b.textContent = label; }, 4000); } else fn(); } }, label); return b; };
@@ -154,7 +157,7 @@ function settings() {
     !G.storageOK && box('現在沒辦法存檔', '這個瀏覽器不讓我存東西，關掉以後進度會不見。先複製下面的備份碼。'),
     box('備份', '進度只存在這台 iPad。偶爾複製備份碼貼到備忘錄，寵物不見時可以救回來。', out, el('div', { cls: 'row' }, el('button', { cls: 'big', on: async () => { try { await navigator.clipboard.writeText(out.value); toast('複製好了，貼到備忘錄吧'); } catch { out.focus(); out.select(); toast('已經選起來了，按「拷貝」'); } } }, '複製備份碼'))),
     box('用備份碼救回來', '會換掉現在的進度。', inp, el('div', { cls: 'row' }, twice('救回進度', '再按一次，換掉現在的進度', () => { if (G.restore(inp.value)) { toast('救回來了！'); go('home'); } else toast('備份碼不完整，現在的進度沒有動'); }))),
-    box('換題目', `現在有 ${G.BANK.length} 題${G.bankIsDemo ? '示範題' : ''}。換題目不會動到錢和寵物。`, bank, el('div', { cls: 'row' }, el('button', { cls: 'ghost', on: () => { try { toast(`換好了，共 ${G.setBank(bank.value)} 題`); go('set'); } catch (e) { toast(e.message); } } }, '換上新題目'), !G.bankIsDemo && el('button', { cls: 'ghost', on: () => { G.demoBank(DEMO); go('set'); } }, '換回示範題'))),
+    box('換題目', `現在有 ${G.BANK.length} 題${G.isSample() ? '示範題' : ''}。換題目不會動到錢和寵物。`, bank, el('div', { cls: 'row' }, el('button', { cls: 'ghost', on: () => { try { toast(`換好了，共 ${G.setBank(bank.value)} 題`); go('set'); } catch (e) { toast(e.message); } } }, '換上新題目'), !G.bankIsDemo && el('button', { cls: 'ghost', on: () => { G.demoBank(DEMO); go('set'); } }, '換回原本的題目'))),
     box('其他', '', el('div', { cls: 'row' }, el('button', { cls: 'ghost', on: () => { G.S.sound = !G.S.sound; G.save(); go('set'); } }, G.S.sound ? '關掉音效' : '打開音效'), el('button', { cls: 'ghost', on: () => { G.S.music = !G.S.music; G.save(); go('set'); } }, G.S.music ? '關掉音樂' : '打開音樂'), twice('全部重來', '再按一次，寵物和錢都會消失', () => { G.reset(); go('home'); }))),
     !G.TRIAL && adminBox(box))));
 }
